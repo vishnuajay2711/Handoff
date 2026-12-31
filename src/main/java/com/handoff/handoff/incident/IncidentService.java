@@ -5,14 +5,18 @@ import com.handoff.handoff.exception.NotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import com.handoff.handoff.event.IncidentEvent;
+import org.springframework.context.ApplicationEventPublisher;
 
 @Service
 public class IncidentService {
 
     private final IncidentRepository incidentRepository;
+    private final ApplicationEventPublisher events;
 
-    public IncidentService(IncidentRepository incidentRepository) {
+    public IncidentService(IncidentRepository incidentRepository, ApplicationEventPublisher events) {
         this.incidentRepository = incidentRepository;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -34,7 +38,13 @@ public class IncidentService {
         incident.setDescription(request.description());
         incident.setSeverity(request.severity());
         incident.setStatus(IncidentStatus.TO_DO);
-        return IncidentResponse.from(incidentRepository.save(incident));
+
+        Incident saved = incidentRepository.save(incident);   // now has an id from the DB
+
+        events.publishEvent(IncidentEvent.of(                 // announce "something happened"
+                "INCIDENT_CREATED", saved.getId(), "severity=" + saved.getSeverity()));
+
+        return IncidentResponse.from(saved);
     }
 
     @Transactional
@@ -47,6 +57,10 @@ public class IncidentService {
             throw new InvalidTransitionException("Cannot move incident from " + current + " to " + next);
         }
         incident.setStatus(next);
+
+        events.publishEvent(IncidentEvent.of(                 // only reached if the transition was valid
+                "STATUS_CHANGED", incident.getId(), current + " to " + next));
+
         return IncidentResponse.from(incident);
     }
 
