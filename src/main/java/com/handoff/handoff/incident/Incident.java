@@ -2,6 +2,7 @@ package com.handoff.handoff.incident;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import com.handoff.handoff.user.User;
 
 @Entity
 @Table(name = "incidents")
@@ -55,4 +56,11 @@ public class Incident {
     public void setStatus(IncidentStatus status) { this.status = status; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assignee_id")
+    private User assignee;
+
+    public User getAssignee() { return assignee; }
+    public void setAssignee(User assignee) { this.assignee = assignee; }
 }

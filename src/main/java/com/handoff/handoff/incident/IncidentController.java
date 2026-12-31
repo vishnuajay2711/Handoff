@@ -37,4 +37,9 @@ public class IncidentController {
     public IncidentResponse updateStatus(@PathVariable Long id, @Valid @RequestBody UpdateStatusRequest request) {
         return incidentService.updateStatus(id, request);
     }
+
+    @PutMapping("/{id}/assignee")   // PUT = "set this resource to this value" (idempotent: same call twice, same result)
+    public IncidentResponse assign(@PathVariable Long id, @Valid @RequestBody AssignRequest request) {
+        return incidentService.assign(id, request);
+    }
 }

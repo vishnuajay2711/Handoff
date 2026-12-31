@@ -7,15 +7,22 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import com.handoff.handoff.event.IncidentEvent;
 import org.springframework.context.ApplicationEventPublisher;
+import com.handoff.handoff.exception.ConflictException;
+import com.handoff.handoff.user.User;
+import com.handoff.handoff.user.UserRepository;
 
 @Service
 public class IncidentService {
 
     private final IncidentRepository incidentRepository;
     private final ApplicationEventPublisher events;
+    private final UserRepository userRepository;
 
-    public IncidentService(IncidentRepository incidentRepository, ApplicationEventPublisher events) {
+    public IncidentService(IncidentRepository incidentRepository,
+                           UserRepository userRepository,
+                           ApplicationEventPublisher events) {
         this.incidentRepository = incidentRepository;
+        this.userRepository = userRepository;
         this.events = events;
     }
 
@@ -67,5 +74,25 @@ public class IncidentService {
     private Incident findOrThrow(Long id) {
         return incidentRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Incident not found: " + id));
+    }
+
+    @Transactional
+    public IncidentResponse assign(Long incidentId, AssignRequest request) {
+        Incident incident = findOrThrow(incidentId);
+
+        if (!incident.getStatus().isUnresolved()) {              // the helper we wrote on Day 1 finally earns its place
+            throw new ConflictException("Cannot assign a DONE incident");
+        }
+
+        User assignee = userRepository.findById(request.assigneeId())
+                .orElseThrow(() -> new NotFoundException("User not found: " + request.assigneeId()));
+
+        incident.setAssignee(assignee);   // dirty checking writes assignee_id at commit; no save() needed
+
+        // The detail uses the id, not the name: our hand-built JSON would break if a name contained a quote
+        events.publishEvent(IncidentEvent.of("INCIDENT_ASSIGNED", incident.getId(),
+                "assigneeId=" + assignee.getId()));
+
+        return IncidentResponse.from(incident);
     }
 }

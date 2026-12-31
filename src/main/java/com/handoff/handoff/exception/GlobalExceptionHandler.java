@@ -29,4 +29,10 @@ public class GlobalExceptionHandler {
                 .findFirst().orElse("Invalid request");
         return ResponseEntity.badRequest().body(Map.of("error", msg));   // 400
     }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, String>> conflict(ConflictException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)   // 409, same reasoning as invalid transitions
+                .body(Map.of("error", e.getMessage()));
+    }
 }
