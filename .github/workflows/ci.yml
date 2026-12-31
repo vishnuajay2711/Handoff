@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: handoff
+          POSTGRES_USER: handoff
+          POSTGRES_PASSWORD: handoff
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U handoff"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/handoff
+      SPRING_DATASOURCE_USERNAME: handoff
+      SPRING_DATASOURCE_PASSWORD: handoff
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Make mvnw executable
+        run: chmod +x mvnw
+      - name: Build and test
+        run: ./mvnw -B verify
